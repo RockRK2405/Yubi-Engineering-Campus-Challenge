@@ -198,4 +198,8 @@ class ExchangeConfig:
     max_messages_per_step: int = 1_000
     book_depth: int = 5  # levels published in observations
     self_trade_prevention: bool = True
+    # Market-order protection (like CME protection points / LULD bands): a
+    # market order becomes an IOC limit at reference +/- this many bps, where
+    # reference = last trade price (else mid). None disables protection.
+    market_protection_bps: float | None = 100.0
     extra: dict = field(default_factory=dict)
