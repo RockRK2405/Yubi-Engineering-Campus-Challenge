@@ -1,16 +1,16 @@
-**Submission Header:** Problem 3 – Adversarial Market-Making Agent
-**Candidate Name:** _<FULL NAME>_
-**Institution & Roll Identifier:** _<COLLEGE NAME> | <ROLL NUMBER>_
+**Submission Header:** 3. Adversarial Market-Making Agent: Architect an automated market-making agent capable of executing profitable quoting strategies while remaining resilient against adverse selection and toxic order flow.
+**Candidate Name:** Rudra Khale
+**Institution & Roll Identifier:** VIT Vellore | 23BCT0244
 **GitHub Repository Link:** https://github.com/RockRK2405/Yubi-Engineering-Campus-Challenge
-**Target Commit Hash:** _<SHA of the frozen commit>_
+**Target Commit Hash:** 7dfdf28ab0e50999474a4e9631610dac3ca120a2
 
 ## 1. Problem Definition
-A market maker earns the spread from uninformed flow but loses to informed traders and snipers who hit stale quotes (adverse selection). It must stay profitable and within hard risk limits against adversaries and regimes it was never tuned on.
+A market maker earns the spread from uninformed flow but loses to informed traders and snipers hitting stale quotes (adverse selection). It must stay profitable within hard risk limits against unseen adversaries and regimes.
 
 ## 2. Solution Approach
 1. `make run` builds a container (only if all tests pass) and evaluates six strategies on 12 markets × 4 seeds, plus a shared-book tournament.
 2. Markets hide a fundamental value; informed traders, snipers, spoofers, momentum traders and an HFT predator exploit stale quotes.
-3. Output: dashboard, markdown and JSON with CIs and paired significance tests.
+3. Output: dashboard, markdown, JSON with CIs and paired tests.
 
 **Trade-offs:** defensive quoting gives up ~200 ticks in calm markets to save thousands in toxic ones; online estimation instead of fitted tables; Python over C++, since decisions take ~40 µs.
 
@@ -21,12 +21,12 @@ A market maker earns the spread from uninformed flow but loses to informed trade
 * **Exchange:** integer ticks/units, exact integer cash; price-time CLOB (bisect-sorted price lists, FIFO deques); post-only, IOC, self-trade prevention, fees, rate limits.
 * **Quoting:** Guéant–Lehalle–Fernandez-Tapia closed form; half-spread `c1+σc2/2`, inventory skew `−qσc2`; σ, A and κ estimated online.
 * **Toxicity:** per-side markouts (with forgetting), VPIN, flow imbalance and vol-ratio fused by noisy-OR into [0,1]; drives widening, withdrawing the swept side and a jump circuit breaker. Book imbalance is discounted by a spoof "flicker" rate.
-* **Meta-control:** EXP3 over four profiles. It is an adversarial bandit, so its regret bound holds against adaptive opponents, unlike UCB.
-* **Risk:** NORMAL/REDUCE_ONLY/HALTED modes, drawdown kill switch, IOC unwind, and a stateless pre-trade gate as last line of defence.
+* **Meta-control:** EXP3 over four profiles; as an adversarial bandit its regret bound holds against adaptive opponents, unlike UCB.
+* **Risk:** NORMAL/REDUCE_ONLY/HALTED modes, drawdown kill switch, IOC unwind, stateless pre-trade gate as last defence.
 * **Evaluation:** per-component RNG streams make comparisons paired; P&L is marked to the hidden value, not the manipulable mid.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Gate-guaranteed: |inventory| ≤ limit under worst-case fill of all resting orders and IOCs; post-only quotes; own bid < ask; taker orders only reduce inventory; price band, size and message limits; nothing risk-increasing while halted. Exchange: never crossed, FIFO, zero-sum position/cash/fees, no over-fills, no self-trades. Accounting: P&L = edge + inventory − fees exactly. Agents act sequentially in randomised order: no shared-state races.
+Gate-guaranteed: |inventory| ≤ limit under worst-case fill of all resting orders and IOCs; post-only quotes; own bid < ask; taker orders only reduce inventory; price band, size and message limits; nothing risk-increasing while halted. Exchange: never crossed, FIFO, zero-sum position/cash/fees, no over-fills, no self-trades. Accounting: P&L = edge + inventory − fees exactly. Agents act sequentially in random order: no races.
 91 Hypothesis-driven tests cover random order streams and gate batches, generated markets with random limits, empty books, extreme toxicity, crashes, spoofing, malformed adapter input, determinism. Evaluation re-audits conservation every 100 steps (8,928 audits, 0 failures).
 
 ## 6. Empirical Benchmarks
