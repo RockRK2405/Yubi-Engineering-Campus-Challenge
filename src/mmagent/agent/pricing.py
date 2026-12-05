@@ -67,8 +67,10 @@ def glft_coefficients(gamma: float, kappa: float, A: float) -> tuple[float, floa
 class GLFTPricer:
     def __init__(self, base_size: int = 5, min_half_spread: float = 0.5, max_half_spread_sigmas: float = 25.0,
                  alpha_flow: float = 0.6, alpha_book: float = 0.4, alpha_cap: float = 0.6,
-                 max_skew_mult: float = 3.0, tox_deadzone: float = 0.15) -> None:
+                 max_skew_mult: float = 3.0, tox_deadzone: float = 0.15,
+                 side_pull: float = 0.8) -> None:
         self.tox_deadzone = tox_deadzone
+        self.side_pull = side_pull
         self.base_size = base_size
         self.min_hs = min_half_spread
         self.max_hs_sig = max_half_spread_sigmas
@@ -117,4 +119,10 @@ class GLFTPricer:
         bid_size, ask_size = (inc, dec) if position >= 0 else (dec, inc)
         if position == 0:
             bid_size = ask_size = size
+        # fade the toxic side: when one side is being swept by informed flow,
+        # stop providing liquidity to it rather than just repricing it
+        if tox.bid_side >= self.side_pull and position >= 0:
+            bid_size = 0
+        if tox.ask_side >= self.side_pull and position <= 0:
+            ask_size = 0
         return QuotePlan(fair, r, half, bid_px, ask_px, bid_size, ask_size)

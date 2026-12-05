@@ -117,3 +117,28 @@ def test_markout_toxicity_detects_adverse_fills():
         fills = (OwnFill(t, 1, Side.BUY, int(s.mid), 5, True),)
         rep = det.on_step(t, fills, s)
     assert rep.bid_side > 0.5 and rep.score > 0.3
+
+
+def test_toxicity_has_no_absorbing_state():
+    """Regression: one bad markout followed by no fills must not pin toxicity high."""
+    det = ToxicityDetector(horizon=5)
+    s = _state()
+    for t in range(40):  # a burst of badly adverse fills
+        s.mid = 100.0 - t
+        det.on_step(t, (OwnFill(t, 1, Side.BUY, int(s.mid) + 1, 5, True),), s)
+    s.mid = 60.0
+    high = det.on_step(41, (), s).components["markout"]
+    for t in range(42, 1500):  # quiet market, no new fills at all
+        rep = det.on_step(t, (), s)
+    assert high > 0.5
+    assert rep.components["markout"] < 0.05 and rep.bid_side < 0.05
+
+
+def test_single_jump_markout_is_winsorised():
+    det = ToxicityDetector(horizon=1)
+    s = _state()
+    s.mid = 100.0
+    det.on_step(1, (OwnFill(1, 1, Side.BUY, 100, 5, True),), s)
+    s.mid = 0.0  # absurd 100-tick jump
+    det.on_step(3, (), s)
+    assert det.mk.markout.value > -4 * max(s.sigma, 0.5) - 1e-9

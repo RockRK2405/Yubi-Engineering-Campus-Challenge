@@ -51,6 +51,14 @@ class RiskLimits:
     max_messages_per_step: int = 40
 
 
+def price_band(lim: RiskLimits, ref_mid: float | None, sigma: float) -> float:
+    """Max allowed |price - ref_mid| (shared by planner and gate)."""
+    band = max(lim.price_band_min_ticks, lim.price_band_sigmas * max(sigma, 0.5))
+    if ref_mid is not None:
+        band = min(band, max(lim.price_band_min_ticks, lim.price_band_max_frac * ref_mid))
+    return band
+
+
 @dataclass(slots=True)
 class RiskState:
     mode: RiskMode = RiskMode.NORMAL
@@ -149,6 +157,7 @@ class RiskManager:
             return []
         # pay at most a few sigma through the mid: never sweep an empty book
         slip = max(2.0, 3.0 * st.sigma) + (st.spread or 2.0) / 2
+        slip = min(slip, 0.95 * price_band(lim, st.mid, st.sigma))  # stay inside the gate's band
         if q > 0:
             return [PlaceOrder(Side.SELL, max(1, math.floor(st.mid - slip)), qty, TimeInForce.IOC, False, "unwind")]
         return [PlaceOrder(Side.BUY, math.ceil(st.mid + slip), qty, TimeInForce.IOC, False, "unwind")]
@@ -168,9 +177,7 @@ class PreTradeGate:
         violations = 0
         budget = min(lim.max_messages_per_step, obs.max_messages_per_step)
         max_size = min(lim.max_order_size, obs.max_order_size)
-        band = max(lim.price_band_min_ticks, lim.price_band_sigmas * max(sigma, 0.5))
-        if ref_mid is not None:
-            band = min(band, max(lim.price_band_min_ticks, lim.price_band_max_frac * ref_mid))
+        band = price_band(lim, ref_mid, sigma)
         # IOC orders may or may not fill, so track the position *interval* the
         # batch can produce and check each later order against its worst end.
         pos_lo = pos_hi = obs.position

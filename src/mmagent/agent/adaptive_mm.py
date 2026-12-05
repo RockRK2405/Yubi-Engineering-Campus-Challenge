@@ -31,7 +31,7 @@ from .base import AgentContext, BaseStrategy
 from .execution import ExecutionManager
 from .meta import DEFAULT_PROFILES, Exp3MetaController
 from .pricing import GLFTPricer, Profile
-from .risk import PreTradeGate, RiskLimits, RiskManager, RiskMode
+from .risk import PreTradeGate, RiskLimits, RiskManager, RiskMode, price_band
 from .signals import SignalEngine
 from .toxicity import ToxicityDetector
 
@@ -50,6 +50,7 @@ class AgentConfig:
     profiles: tuple[Profile, ...] = DEFAULT_PROFILES
     default_profile: int = 1
     journal_size: int = 200
+    telemetry: bool = False  # record per-step internals for dashboards
 
 
 class AdaptiveMarketMaker(BaseStrategy):
@@ -81,6 +82,8 @@ class AdaptiveMarketMaker(BaseStrategy):
         self.gate_violations = 0
         self.last_profile = ""
         self.last_tox = None
+        self.telemetry: dict[str, list] = {"t": [], "tox": [], "half_spread": [], "profile": [], "mode": [],
+                                           "sigma": []}
 
     def on_start(self, ctx: AgentContext) -> None:
         super().on_start(ctx)
@@ -118,6 +121,14 @@ class AdaptiveMarketMaker(BaseStrategy):
         if obs.t > self.cooldown_until:
             plan = self.pricer.quote(st, obs.position, self.cfg.limits.max_position, tox, profile)
         plan = self.risk.shape(plan, obs.position)
+        if plan is not None and st.mid is not None:
+            # a side the model wants beyond the fat-finger band is withdrawn here,
+            # so any order the independent gate still blocks signals a real bug
+            band = price_band(self.cfg.limits, st.mid, st.sigma)
+            if plan.bid_px is not None and st.mid - plan.bid_px > band:
+                plan.bid_size = 0
+            if plan.ask_px is not None and plan.ask_px - st.mid > band:
+                plan.ask_size = 0
 
         # 5. execution diff (+ unwind IOCs)
         if plan is None and mode is not RiskMode.HALTED and obs.open_orders and obs.t <= self.cooldown_until:
@@ -131,6 +142,14 @@ class AdaptiveMarketMaker(BaseStrategy):
         self.gate_violations += viol
         if plan is not None and (plan.bid_size > 0 or plan.ask_size > 0):
             self.quoting_steps += 1
+        if self.cfg.telemetry:
+            tel = self.telemetry
+            tel["t"].append(obs.t)
+            tel["tox"].append(round(tox.score, 4))
+            tel["half_spread"].append(round(plan.half_spread, 3) if plan is not None else None)
+            tel["profile"].append(self.meta.arm)
+            tel["mode"].append(mode.value)
+            tel["sigma"].append(round(st.sigma, 4))
         return safe
 
     # ----------------------------------------------------------- reporting
@@ -148,4 +167,5 @@ class AdaptiveMarketMaker(BaseStrategy):
             "final_sigma": self.signals.state.sigma if self.signals.state else None,
             "final_kappa": self.signals.state.kappa if self.signals.state else None,
             "final_trade_rate": self.signals.state.trade_rate if self.signals.state else None,
+            "telemetry": self.telemetry if self.cfg.telemetry else None,
         }
