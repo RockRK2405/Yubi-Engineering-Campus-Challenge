@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mmagent"
+version = "1.0.0"
+description = "Adversarially robust automated market-making agent with an exchange/market simulator, tournament arena and evaluation harness."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = ["numpy==2.3.5"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "hypothesis==6.170.28"]
+
+[project.scripts]
+mmagent = "mmagent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: statistically powered multi-seed tests"]
