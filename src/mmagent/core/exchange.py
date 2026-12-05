@@ -117,11 +117,11 @@ class Exchange:
             self._reject(acc, RejectReason.MAX_ORDER_SIZE, detail=f"qty={action.qty}")
             return None
         if action.price is None:
-            price = MARKET_BUY_PRICE if action.side is Side.BUY else MARKET_SELL_PRICE
-            tif = TimeInForce.IOC
             if action.post_only:
                 self._reject(acc, RejectReason.INVALID_PRICE, detail="post-only market order")
                 return None
+            price = self._protected_market_price(action.side)
+            tif = TimeInForce.IOC
         else:
             if action.price <= 0:
                 self._reject(acc, RejectReason.INVALID_PRICE, detail=f"price={action.price}")
@@ -155,6 +155,22 @@ class Exchange:
         if res.rested:
             acc.open_orders.add(oid)
         return oid
+
+    def _protected_market_price(self, side: Side) -> int:
+        bps = self.cfg.market_protection_bps
+        if bps is None:
+            return MARKET_BUY_PRICE if side is Side.BUY else MARKET_SELL_PRICE
+        if self.tape:
+            ref = float(self.tape[-1].price)
+        else:
+            m2 = self.mid2()
+            if m2 is None:
+                return MARKET_BUY_PRICE if side is Side.BUY else MARKET_SELL_PRICE
+            ref = m2 / 2
+        band = max(1.0, ref * bps / 1e4)
+        if side is Side.BUY:
+            return int(ref + band)
+        return max(1, int(ref - band + 0.999999))
 
     def cancel(self, owner: int, order_id: int) -> bool:
         acc = self.accounts[owner]

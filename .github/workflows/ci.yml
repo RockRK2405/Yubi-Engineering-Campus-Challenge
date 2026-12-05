@@ -1,0 +1,22 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements.lock
+      - run: PYTHONPATH=src python -m pytest
+      - run: PYTHONPATH=src python -m mmagent run --quick --out reports
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: reports/
