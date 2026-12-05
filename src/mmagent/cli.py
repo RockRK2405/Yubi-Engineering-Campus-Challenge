@@ -60,7 +60,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     quick = args.quick
     scenarios = args.scenarios.split(",") if args.scenarios else (DEFAULT_SCENARIOS[:6] if quick else DEFAULT_SCENARIOS)
     strategies = args.strategies.split(",") if args.strategies else DEFAULT_STRATEGIES
-    seeds = list(range(args.seeds if args.seeds else (3 if quick else 5)))
+    seeds = list(range(args.seeds if args.seeds else (3 if quick else 4)))
     steps = args.steps or (1500 if quick else 3000)
     print(f"[1/4] evaluation grid: {len(scenarios)} scenarios x {len(strategies)} strategies x {len(seeds)} seeds "
           f"x {steps} steps (exchange invariant audit every {AUDIT_EVERY} steps)", flush=True)

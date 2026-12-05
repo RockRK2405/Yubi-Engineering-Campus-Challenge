@@ -306,8 +306,9 @@ Chart: equity (ticks·units, marked to hidden fundamental) in the showcase match
     if anat:
         anat_html = f"""
 <div class="card"><h2>Agent anatomy: {esc(anat['scenario'])} (seed {anat['seed']})</h2>
-<p class="sub">How the agent reacts when the hidden value crashes: the quote band widens or disappears (circuit breaker / toxicity),
-inventory stays inside the hard limit, and the toxicity score spikes before markouts turn. Same x-axis for all three panels.</p>
+<p class="sub">How the agent reacts when the hidden value crashes: the quote band (shaded, a few ticks wide) widens or disappears
+(circuit breaker / toxicity), inventory stays inside the hard limit, and the toxicity score spikes around the crash
+and then decays back once flow normalises. Same x-axis for all three panels.</p>
 <div class="legend" id="anat-legend"></div>
 <div class="chart" id="anat-price"></div><h2 style="margin-top:10px">Inventory (units)</h2><div class="chart" id="anat-inv"></div>
 <h2 style="margin-top:10px">Toxicity score (0–1)</h2><div class="chart" id="anat-tox"></div>

@@ -8,7 +8,6 @@ order inside each step is randomised to remove structural queue advantages.
 
 from __future__ import annotations
 
-import os
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -17,6 +16,7 @@ from ..agent.baselines import make_strategy
 from ..market.scenarios import get_scenario
 from ..market.simulator import MarketSimulator
 from .metrics import compute_metrics, equity_curve, summarize
+from .runner import effective_cpus
 
 TOURNAMENT_FIELD = ("adaptive", "glft_plain", "fixed_spread", "avellaneda_stoikov", "penny_jumper")
 
@@ -43,7 +43,7 @@ def _match(args: tuple[str, int, int, tuple[str, ...]]) -> dict:
 def run_tournament(scenarios: list[str], seeds: list[int], steps: int, field: tuple[str, ...] = TOURNAMENT_FIELD,
                    workers: int | None = None) -> dict:
     jobs = [(sc, sd, steps, field) for sc in scenarios for sd in seeds]
-    workers = workers or max(1, os.cpu_count() or 1)
+    workers = workers or effective_cpus()
     if workers == 1:
         matches = [_match(j) for j in jobs]
     else:

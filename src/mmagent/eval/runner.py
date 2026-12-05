@@ -19,6 +19,32 @@ from ..market.simulator import MarketSimulator
 from .metrics import compute_metrics, paired_comparison, summarize
 
 
+def effective_cpus() -> int:
+    """CPUs actually usable: honours affinity masks and cgroup v2/v1 CPU quotas
+    (``docker run --cpus=N`` does not change ``os.cpu_count()``)."""
+    try:
+        n = len(os.sched_getaffinity(0))
+    except AttributeError:  # pragma: no cover - non-Linux
+        n = os.cpu_count() or 1
+    quota = None
+    try:
+        with open("/sys/fs/cgroup/cpu.max") as fh:
+            q, period = fh.read().split()[:2]
+            if q != "max":
+                quota = int(q) / int(period)
+    except (OSError, ValueError):
+        try:
+            with open("/sys/fs/cgroup/cpu/cpu.cfs_quota_us") as fq, open("/sys/fs/cgroup/cpu/cpu.cfs_period_us") as fp:
+                q = int(fq.read())
+                if q > 0:
+                    quota = q / int(fp.read())
+        except (OSError, ValueError):
+            pass
+    if quota is not None:
+        n = min(n, max(1, int(quota + 0.5)))
+    return max(1, n)
+
+
 @dataclass(frozen=True, slots=True)
 class Job:
     scenario: str
@@ -46,7 +72,7 @@ def run_job(job: Job) -> dict:
 def run_grid(scenarios: list[str], strategies: list[str], seeds: list[int], steps: int, workers: int | None = None,
              check_every: int = 0) -> list[dict]:
     jobs = [Job(sc, st, sd, steps, check_every) for sc in scenarios for st in strategies for sd in seeds]
-    workers = workers or max(1, os.cpu_count() or 1)
+    workers = workers or effective_cpus()
     if workers == 1:
         return [run_job(j) for j in jobs]
     with ProcessPoolExecutor(max_workers=workers) as pool:
